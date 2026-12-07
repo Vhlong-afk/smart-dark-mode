@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      width: 292px;
+      margin: 0;
+      padding: 14px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1115;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      user-select: none;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .logo-box {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #facc15;
+    }
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      display: inline-block;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider-toggle {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #27272a;
+      border: 1px solid #3f3f46;
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+    .slider-toggle::before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #e4e4e7;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+    input:checked + .slider-toggle {
+      background-color: #10b981;
+      border-color: #059669;
+    }
+    input:checked + .slider-toggle::before {
+      transform: translateX(20px);
+      background-color: #ffffff;
+    }
+
+    /* Cards */
+    .card {
+      background: #161920;
+      border: 1px solid #242936;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .site-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .domain-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+    .dot.active {
+      background: #10b981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.65);
+    }
+    .dot.native {
+      background: #38bdf8;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.65);
+    }
+    .dot.off {
+      background: #ef4444;
+    }
+
+    /* Segmented Controls */
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #0f1115;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid #242936;
+      gap: 2px;
+    }
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn:hover:not(:disabled) {
+      color: #f8fafc;
+    }
+    .seg-btn.active {
+      background: #242936;
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .seg-btn.active[data-mode="off"] {
+      background: #451a1a;
+      color: #fca5a5;
+    }
+    .seg-btn.active[data-mode="force"] {
+      background: #1e293b;
+      color: #facc15;
+    }
+    .seg-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Tone Preset Row */
+    .tone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tone-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+    .tone-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      background: #0f1115;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid #242936;
+      gap: 2px;
+    }
+    .tone-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tone-btn:hover {
+      color: #f8fafc;
+    }
+    .tone-btn.active {
+      background: #242936;
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid #475569;
+    }
+    .swatch.slate {
+      background: #181a20;
+    }
+    .swatch.amoled {
+      background: #000000;
+    }
+
+    /* Footer Report Button */
+    .report-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 7px 10px;
+      background: transparent;
+      border: 1px dashed #282e3d;
+      border-radius: 9px;
+      color: #94a3b8;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .report-btn:hover:not(:disabled) {
+      background: #161920;
+      border-color: #3f485e;
+      color: #e2e8f0;
+    }
+    .report-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <div class="logo-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </div>
+      <div class="title-wrap">
+        <span class="title">Smart Dark Mode</span>
+        <span class="subtitle" id="globalSubtext">Đang bật toàn cục</span>
+      </div>
+    </div>
+    <label class="switch" title="Bật/Tắt toàn bộ extension">
+      <input type="checkbox" id="globalToggle" checked />
+      <span class="slider-toggle"></span>
+    </label>
+  </div>
+
+  <!-- Website Controls -->
+  <div class="card">
+    <div class="site-row">
+      <div class="domain-name" id="domainLabel">Đang kiểm tra trang...</div>
+      <div class="status-badge">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Đang phân tích giao diện</span>
+      </div>
+    </div>
+
+    <div class="segmented" id="modeGroup">
+      <button class="seg-btn active" data-mode="auto">Tự động</button>
+      <button class="seg-btn" data-mode="force">Ép tối</button>
+      <button class="seg-btn" data-mode="off">Tắt web này</button>
+    </div>
+  </div>
+
+  <!-- Dark Surface Tone -->
+  <div class="card">
+    <div class="tone-row">
+      <span class="tone-label">Kiểu nền tối</span>
+      <div class="tone-group">
+        <button class="tone-btn active" data-tone="slate">
+          <span class="swatch slate"></span>Tối dịu
+        </button>
+        <button class="tone-btn" data-tone="amoled">
+          <span class="swatch amoled"></span>Đen tuyền
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Broken Site -->
+  <button class="report-btn" id="reportBtn" disabled>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+      <line x1="4" y1="22" x2="4" y2="15"></line>
+    </svg>
+    <span>Báo lỗi hiển thị trang này</span>
+  </button>
+
+  <script src="popup.js"></script>
+</body>
+</html>
