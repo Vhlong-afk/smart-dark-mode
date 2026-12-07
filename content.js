@@ -33,14 +33,15 @@ let scanQueue = new Set();
 let scanScheduled = false;
 let recheckTimer = null;
 
-// Trạng thái theo dõi quá trình thử kích hoạt chuẩn Framework (html.dark, data-bs-theme, data-theme)
 let isProbing = false;
 let probeAttempts = 0;
 const MAX_PROBE_ATTEMPTS = 4;
 let injectedFrameworkHooks = {
   darkClass: false,
   bsTheme: false,
-  dataTheme: false
+  dataTheme: false,
+  wikiNight: false,
+  prevWikiThemeClass: null
 };
 
 function buildSemanticCSS(tone) {
@@ -138,7 +139,6 @@ function getSaturation({ r, g, b }) {
   return Math.max(r, g, b) - Math.min(r, g, b);
 }
 
-// Đo độ sáng thực tế đang hiển thị trên màn hình
 function isPageActuallyDark() {
   const existingStyle = document.getElementById(STYLE_ID);
   if (existingStyle) existingStyle.disabled = true;
@@ -202,13 +202,31 @@ function isPageActuallyDark() {
   return isDark;
 }
 
-// Gắn thử các chuẩn Dark Mode của Vue/Tailwind/Bootstrap lên thẻ <html>
+// Gắn thử các chuẩn Dark Mode của Vue/Tailwind/Bootstrap/Wikipedia lên thẻ <html>
 function applyFrameworkHooks() {
   const html = document.documentElement;
+
+  // 1. Chuẩn Wikipedia (MediaWiki Vector 2022)
+  if (
+    html.classList.contains("skin-theme-clientpref-day") ||
+    html.classList.contains("skin-theme-clientpref-os")
+  ) {
+    const prevClass = html.classList.contains("skin-theme-clientpref-day")
+      ? "skin-theme-clientpref-day"
+      : "skin-theme-clientpref-os";
+    injectedFrameworkHooks.prevWikiThemeClass = prevClass;
+    html.classList.remove(prevClass);
+    html.classList.add("skin-theme-clientpref-night");
+    injectedFrameworkHooks.wikiNight = true;
+  }
+
+  // 2. Chuẩn Vue / Element Plus / Tailwind
   if (!html.classList.contains("dark")) {
     html.classList.add("dark");
     injectedFrameworkHooks.darkClass = true;
   }
+
+  // 3. Chuẩn Bootstrap 5 & DaisyUI
   if (!html.hasAttribute("data-bs-theme")) {
     html.setAttribute("data-bs-theme", "dark");
     injectedFrameworkHooks.bsTheme = true;
@@ -219,9 +237,18 @@ function applyFrameworkHooks() {
   }
 }
 
-// Gỡ bỏ các thuộc tính thử nghiệm nếu trang không hỗ trợ
 function revertFrameworkHooks() {
   const html = document.documentElement;
+
+  if (injectedFrameworkHooks.wikiNight) {
+    html.classList.remove("skin-theme-clientpref-night");
+    if (injectedFrameworkHooks.prevWikiThemeClass) {
+      html.classList.add(injectedFrameworkHooks.prevWikiThemeClass);
+    }
+    injectedFrameworkHooks.wikiNight = false;
+    injectedFrameworkHooks.prevWikiThemeClass = null;
+  }
+
   if (injectedFrameworkHooks.darkClass) {
     html.classList.remove("dark");
     injectedFrameworkHooks.darkClass = false;
@@ -238,6 +265,7 @@ function revertFrameworkHooks() {
 
 function hasAnyInjectedHook() {
   return (
+    injectedFrameworkHooks.wikiNight ||
     injectedFrameworkHooks.darkClass ||
     injectedFrameworkHooks.bsTheme ||
     injectedFrameworkHooks.dataTheme
@@ -383,15 +411,17 @@ function stopDomObserver() {
   scanScheduled = false;
 }
 
-// Theo dõi khi framework SPA (Vue/React) ghi đè lại class trên <html> sau khi hydrate
 function startHtmlObserver() {
   if (htmlObserver) return;
 
   htmlObserver = new MutationObserver(() => {
     if (isProbing || !globalEnabled || getCurrentSiteRule() !== "auto") return;
 
-    // Nếu framework vừa xóa mất class="dark" chúng ta gắn vào, tự động thử kích hoạt lại
-    if (currentStatus === "framework_dark" && !document.documentElement.classList.contains("dark")) {
+    const html = document.documentElement;
+    const lostDarkClass = injectedFrameworkHooks.darkClass && !html.classList.contains("dark");
+    const lostWikiNight = injectedFrameworkHooks.wikiNight && !html.classList.contains("skin-theme-clientpref-night");
+
+    if (currentStatus === "framework_dark" && (lostDarkClass || lostWikiNight)) {
       clearTimeout(recheckTimer);
       recheckTimer = setTimeout(() => evaluateAndApply(), 80);
     }
@@ -457,14 +487,12 @@ function getCurrentSiteRule() {
 }
 
 function probeAndApplyAuto() {
-  // 1. Kiểm tra xem trang đã tối sẵn chưa (nhờ spoof prefers-color-scheme hoặc nền tối mặc định)
   if (!hasAnyInjectedHook() && isPageActuallyDark()) {
     currentStatus = "native_dark";
     disableSemanticDark();
     return;
   }
 
-  // Nếu đã thử kích hoạt framework trước đó và trang vẫn đang tối -> giữ nguyên
   if (hasAnyInjectedHook() && isPageActuallyDark()) {
     currentStatus = "framework_dark";
     disableSemanticDark();
@@ -472,7 +500,6 @@ function probeAndApplyAuto() {
     return;
   }
 
-  // Nếu vượt quá số lần thử trên trang này -> dùng luôn Semantic Dark Mode
   if (probeAttempts >= MAX_PROBE_ATTEMPTS) {
     isProbing = true;
     revertFrameworkHooks();
@@ -482,11 +509,9 @@ function probeAndApplyAuto() {
     return;
   }
 
-  // 2. Thử kích hoạt chuẩn Framework (html.dark / data-bs-theme / data-theme)
   probeAttempts++;
   isProbing = true;
 
-  // Tắt tạm hiệu ứng transition CSS để đo màu chính xác ngay lập tức
   let probeStyle = document.getElementById(PROBE_STYLE_ID);
   if (!probeStyle) {
     probeStyle = document.createElement("style");
@@ -496,7 +521,7 @@ function probeAndApplyAuto() {
   }
 
   applyFrameworkHooks();
-  void document.documentElement.offsetHeight; // Ép trình duyệt tính toán lại CSS
+  void document.documentElement.offsetHeight;
 
   setTimeout(() => {
     const darkWorked = isPageActuallyDark();
@@ -510,7 +535,6 @@ function probeAndApplyAuto() {
       disableSemanticDark();
       startHtmlObserver();
     } else {
-      // Trang không hỗ trợ chuẩn Framework -> gỡ bỏ thuộc tính thử nghiệm và bật Semantic Dark
       revertFrameworkHooks();
       isProbing = false;
       currentStatus = "smart_dark";
@@ -559,7 +583,6 @@ function evaluateAndApply() {
     return;
   }
 
-  // Chế độ Tự động (auto)
   probeAndApplyAuto();
 }
 
@@ -609,7 +632,7 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.enabled || changes.siteRules) {
     if (changes.enabled) globalEnabled = changes.enabled.newValue;
     if (changes.siteRules) siteRules = changes.siteRules.newValue || {};
-    probeAttempts = 0; // Reset bộ đếm khi người dùng chủ động đổi chế độ
+    probeAttempts = 0;
     evaluateAndApply();
   }
 });

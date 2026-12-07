@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <style>
@@ -7,7 +7,7 @@
       box-sizing: border-box;
     }
     body {
-      width: 292px;
+      width: 300px;
       margin: 0;
       padding: 14px;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -24,11 +24,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 9px;
+      min-width: 0;
     }
     .logo-box {
       width: 30px;
@@ -40,20 +42,52 @@
       align-items: center;
       justify-content: center;
       color: #facc15;
+      flex-shrink: 0;
     }
     .title-wrap {
       display: flex;
       flex-direction: column;
       gap: 1px;
+      min-width: 0;
     }
     .title {
       font-size: 13.5px;
       font-weight: 700;
       letter-spacing: -0.01em;
+      white-space: nowrap;
     }
     .subtitle {
       font-size: 11px;
       color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Language Pill Button */
+    .lang-btn {
+      background: #161920;
+      border: 1px solid #2e3444;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 4px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .lang-btn:hover {
+      background: #242936;
+      border-color: #475569;
+      color: #f8fafc;
     }
 
     /* Switch */
@@ -284,42 +318,46 @@
       </div>
       <div class="title-wrap">
         <span class="title">Smart Dark Mode</span>
-        <span class="subtitle" id="globalSubtext">Đang bật toàn cục</span>
+        <span class="subtitle" id="globalSubtext">Enabled globally</span>
       </div>
     </div>
-    <label class="switch" title="Bật/Tắt toàn bộ extension">
-      <input type="checkbox" id="globalToggle" checked />
-      <span class="slider-toggle"></span>
-    </label>
+
+    <div class="header-actions">
+      <button class="lang-btn" id="langBtn" title="Switch language (EN / VI)">EN</button>
+      <label class="switch" id="globalSwitchLabel" title="Toggle extension">
+        <input type="checkbox" id="globalToggle" checked />
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
   </div>
 
   <!-- Website Controls -->
   <div class="card">
     <div class="site-row">
-      <div class="domain-name" id="domainLabel">Đang kiểm tra trang...</div>
+      <div class="domain-name" id="domainLabel">Checking page...</div>
       <div class="status-badge">
         <span class="dot" id="statusDot"></span>
-        <span id="statusText">Đang phân tích giao diện</span>
+        <span id="statusText">Analyzing theme</span>
       </div>
     </div>
 
     <div class="segmented" id="modeGroup">
-      <button class="seg-btn active" data-mode="auto">Tự động</button>
-      <button class="seg-btn" data-mode="force">Ép tối</button>
-      <button class="seg-btn" data-mode="off">Tắt web này</button>
+      <button class="seg-btn active" data-mode="auto" id="modeAutoBtn">Auto</button>
+      <button class="seg-btn" data-mode="force" id="modeForceBtn">Force Dark</button>
+      <button class="seg-btn" data-mode="off" id="modeOffBtn">Site Off</button>
     </div>
   </div>
 
   <!-- Dark Surface Tone -->
   <div class="card">
     <div class="tone-row">
-      <span class="tone-label">Kiểu nền tối</span>
+      <span class="tone-label" id="toneLabel">Dark tone</span>
       <div class="tone-group">
         <button class="tone-btn active" data-tone="slate">
-          <span class="swatch slate"></span>Tối dịu
+          <span class="swatch slate"></span><span id="toneSlateText">Slate</span>
         </button>
         <button class="tone-btn" data-tone="amoled">
-          <span class="swatch amoled"></span>Đen tuyền
+          <span class="swatch amoled"></span><span id="toneAmoledText">AMOLED</span>
         </button>
       </div>
     </div>
@@ -331,7 +369,7 @@
       <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
       <line x1="4" y1="22" x2="4" y2="15"></line>
     </svg>
-    <span>Báo lỗi hiển thị trang này</span>
+    <span id="reportText">Report broken site</span>
   </button>
 
   <script src="popup.js"></script>
