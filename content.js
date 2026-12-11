@@ -1,4 +1,6 @@
 const STYLE_ID = "smart-dark-semantic-style";
+const RGB_RE = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/g;
+const EARLY_STYLE_ID = "smart-dark-early-veil";
 const PROBE_STYLE_ID = "smart-dark-probe-style";
 
 const PALETTES = {
@@ -6,6 +8,7 @@ const PALETTES = {
     bg: "#121316",
     surface: "#1b1d22",
     elevated: "#24272f",
+    glass: "rgba(27, 29, 34, 0.78)",
     border: "#2e323b",
     text: "#e4e6eb",
     muted: "#9ca3af",
@@ -15,19 +18,59 @@ const PALETTES = {
     bg: "#000000",
     surface: "#0d0e11",
     elevated: "#16181d",
+    glass: "rgba(13, 14, 17, 0.82)",
     border: "#22252c",
     text: "#f1f5f9",
     muted: "#94a3b8",
     link: "#60a5fa"
+  },
+  warm: {
+    bg: "#161310",
+    surface: "#201c17",
+    elevated: "#2b251f",
+    glass: "rgba(32, 28, 23, 0.80)",
+    border: "#383028",
+    text: "#ede6dc",
+    muted: "#a89f91",
+    link: "#e5a95c"
   }
 };
 
 let globalEnabled = true;
 let siteRules = {};
 let themeTone = "slate";
-let currentStatus = "loading"; // native_dark | framework_dark | smart_dark | forced_dark | site_off | global_off
+let defaultMode = "auto"; // "auto" (mọi trang) | "off" (chỉ trang đã chọn)
+let currentStatus = "loading";
 
 let domObserver = null;
+
+const activeShadowRoots = new Set();
+
+function syncShadowRoot(sr) {
+  if (!sr) return;
+  activeShadowRoots.add(sr);
+
+  let style = sr.getElementById(STYLE_ID);
+  if (!style) {
+    style = document.createElement("style");
+    style.id = STYLE_ID;
+    sr.appendChild(style);
+  }
+  style.textContent = buildSemanticCSS(themeTone);
+
+  if (!sr._sdObserved) {
+    sr._sdObserved = true;
+    const obs = new MutationObserver(handleDomMutations);
+    obs.observe(sr, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"]
+    });
+    sr._sdObserver = obs;
+  }
+}
+
 let htmlObserver = null;
 let scanQueue = new Set();
 let scanScheduled = false;
@@ -38,11 +81,30 @@ let probeAttempts = 0;
 const MAX_PROBE_ATTEMPTS = 4;
 let injectedFrameworkHooks = {
   darkClass: false,
+  themeDarkClass: false,
   bsTheme: false,
   dataTheme: false,
   wikiNight: false,
   prevWikiThemeClass: null
 };
+
+function removeEarlyVeil() {
+  const early = document.getElementById(EARLY_STYLE_ID);
+  if (early) early.remove();
+}
+
+function syncSessionCache(disabled) {
+  try {
+    const payload = JSON.stringify({ disabled: Boolean(disabled), tone: themeTone });
+    if (disabled) {
+      sessionStorage.setItem("__smart_dark_disabled", "1");
+    } else {
+      sessionStorage.removeItem("__smart_dark_disabled");
+    }
+    sessionStorage.setItem("__sd_cache", payload);
+    localStorage.setItem("__sd_cache", payload);
+  } catch (e) {}
+}
 
 function buildSemanticCSS(tone) {
   const p = PALETTES[tone] || PALETTES.slate;
@@ -51,6 +113,7 @@ function buildSemanticCSS(tone) {
       --sd-bg: ${p.bg};
       --sd-surface: ${p.surface};
       --sd-elevated: ${p.elevated};
+      --sd-glass: ${p.glass};
       --sd-border: ${p.border};
       --sd-text: ${p.text};
       --sd-muted: ${p.muted};
@@ -64,14 +127,22 @@ function buildSemanticCSS(tone) {
 
     [data-sd-bg="base"] {
       background-color: var(--sd-bg) !important;
+      background-image: none !important;
     }
 
     [data-sd-bg="surface"] {
       background-color: var(--sd-surface) !important;
+      background-image: none !important;
     }
 
     [data-sd-bg="elevated"] {
       background-color: var(--sd-elevated) !important;
+      background-image: none !important;
+    }
+
+    [data-sd-bg="glass"] {
+      background-color: var(--sd-glass) !important;
+      background-image: none !important;
     }
 
     [data-sd-border="1"] {
@@ -141,7 +212,9 @@ function getSaturation({ r, g, b }) {
 
 function isPageActuallyDark() {
   const existingStyle = document.getElementById(STYLE_ID);
+  const earlyStyle = document.getElementById(EARLY_STYLE_ID);
   if (existingStyle) existingStyle.disabled = true;
+  if (earlyStyle) earlyStyle.disabled = true;
 
   let isDark = false;
   try {
@@ -197,16 +270,15 @@ function isPageActuallyDark() {
     }
   } finally {
     if (existingStyle) existingStyle.disabled = false;
+    if (earlyStyle) earlyStyle.disabled = false;
   }
 
   return isDark;
 }
 
-// Gắn thử các chuẩn Dark Mode của Vue/Tailwind/Bootstrap/Wikipedia lên thẻ <html>
 function applyFrameworkHooks() {
   const html = document.documentElement;
 
-  // 1. Chuẩn Wikipedia (MediaWiki Vector 2022)
   if (
     html.classList.contains("skin-theme-clientpref-day") ||
     html.classList.contains("skin-theme-clientpref-os")
@@ -220,13 +292,15 @@ function applyFrameworkHooks() {
     injectedFrameworkHooks.wikiNight = true;
   }
 
-  // 2. Chuẩn Vue / Element Plus / Tailwind
   if (!html.classList.contains("dark")) {
     html.classList.add("dark");
     injectedFrameworkHooks.darkClass = true;
   }
+  if (!html.classList.contains("theme-dark")) {
+    html.classList.add("theme-dark");
+    injectedFrameworkHooks.themeDarkClass = true;
+  }
 
-  // 3. Chuẩn Bootstrap 5 & DaisyUI
   if (!html.hasAttribute("data-bs-theme")) {
     html.setAttribute("data-bs-theme", "dark");
     injectedFrameworkHooks.bsTheme = true;
@@ -253,6 +327,10 @@ function revertFrameworkHooks() {
     html.classList.remove("dark");
     injectedFrameworkHooks.darkClass = false;
   }
+  if (injectedFrameworkHooks.themeDarkClass) {
+    html.classList.remove("theme-dark");
+    injectedFrameworkHooks.themeDarkClass = false;
+  }
   if (injectedFrameworkHooks.bsTheme) {
     html.removeAttribute("data-bs-theme");
     injectedFrameworkHooks.bsTheme = false;
@@ -267,31 +345,36 @@ function hasAnyInjectedHook() {
   return (
     injectedFrameworkHooks.wikiNight ||
     injectedFrameworkHooks.darkClass ||
+    injectedFrameworkHooks.themeDarkClass ||
     injectedFrameworkHooks.bsTheme ||
     injectedFrameworkHooks.dataTheme
   );
 }
 
 const SKIP_TAGS = new Set([
-  "SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "HEAD",
-  "IMG", "VIDEO", "PICTURE", "SOURCE", "CANVAS", "SVG", "IFRAME", "EMBED", "OBJECT"
+  "SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "HEAD", "BR", "HR", "WBR",
+  "IMG", "VIDEO", "PICTURE", "SOURCE", "CANVAS", "SVG", "IFRAME", "EMBED", "OBJECT",
+  "FACEPLATE-TRACKER", "FACEPLATE-PERF", "SHREDDIT-ASYNC-LOADER"
 ]);
 
 function classifyElement(el) {
   if (!el || el.nodeType !== 1 || SKIP_TAGS.has(el.tagName)) return;
   if (el === document.documentElement || el === document.body) return;
 
-  delete el.dataset.sdBg;
-  delete el.dataset.sdText;
-  delete el.dataset.sdBorder;
-  delete el.dataset.sdKeepBg;
-
+  // Đọc style trước khi thay đổi DOM dataset để tránh lag
   const style = getComputedStyle(el);
 
+  if (el.dataset.sdBg) delete el.dataset.sdBg;
+  if (el.dataset.sdText) delete el.dataset.sdText;
+  if (el.dataset.sdBorder) delete el.dataset.sdBorder;
+  if (el.dataset.sdKeepBg) delete el.dataset.sdKeepBg;
+
   const bg = parseRGBA(style.backgroundColor);
+  const backdrop = style.backdropFilter || style.webkitBackdropFilter || "none";
+  const hasBackdropBlur = backdrop !== "none" && backdrop.includes("blur");
   let hasVibrantBg = false;
 
-  if (bg && bg.a >= 0.25) {
+  if (bg && (bg.a >= 0.25 || (hasBackdropBlur && bg.a >= 0.08))) {
     const brightness = getBrightness(bg);
     const saturation = getSaturation(bg);
 
@@ -299,12 +382,40 @@ function classifyElement(el) {
       hasVibrantBg = true;
       el.dataset.sdKeepBg = "1";
     } else if (brightness >= 135) {
-      if (brightness >= 242) {
+      if (hasBackdropBlur && bg.a < 0.96) {
+        el.dataset.sdBg = "glass";
+      } else if (brightness >= 242) {
         el.dataset.sdBg = "surface";
       } else if (brightness >= 215) {
         el.dataset.sdBg = "base";
       } else {
         el.dataset.sdBg = "elevated";
+      }
+    }
+  } else if (style.backgroundImage && style.backgroundImage.includes("gradient(")) {
+    const stops = [...style.backgroundImage.matchAll(RGB_RE)]
+      .map((m) => ({
+        r: parseInt(m[1], 10),
+        g: parseInt(m[2], 10),
+        b: parseInt(m[3], 10),
+        a: m[4] !== undefined ? parseFloat(m[4]) : 1
+      }))
+      .filter((c) => c.a > 0.05);
+
+    if (stops.length > 0) {
+      const avgBrightness = stops.reduce((s, c) => s + getBrightness(c), 0) / stops.length;
+      const avgSaturation = stops.reduce((s, c) => s + getSaturation(c), 0) / stops.length;
+
+      if (avgSaturation >= 55 && avgBrightness > 55 && avgBrightness < 235) {
+        hasVibrantBg = true;
+        el.dataset.sdKeepBg = "1";
+      } else if (avgBrightness >= 135) {
+        const avgAlpha = stops.reduce((s, c) => s + c.a, 0) / stops.length;
+        if (hasBackdropBlur && avgAlpha < 0.96) {
+          el.dataset.sdBg = "glass";
+        } else {
+          el.dataset.sdBg = avgBrightness >= 230 ? "surface" : "elevated";
+        }
       }
     }
   }
@@ -342,14 +453,16 @@ function classifyElement(el) {
   }
 }
 
+const lastScannedMap = new WeakMap();
+
 function scanSubtree(root) {
-  if (!root || root.nodeType !== 1) return;
-  classifyElement(root);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-  let node = walker.nextNode();
-  while (node) {
-    classifyElement(node);
-    node = walker.nextNode();
+  if (!root) return;
+  if (root.nodeType === 1) {
+    if (!SKIP_TAGS.has(root.tagName)) queueScan(root);
+  } else if (root.nodeType === 11) {
+    for (const child of root.children) {
+      if (!SKIP_TAGS.has(child.tagName)) queueScan(child);
+    }
   }
 }
 
@@ -359,12 +472,40 @@ function flushScanQueue() {
     scanQueue.clear();
     return;
   }
-  for (const el of scanQueue) {
-    if (document.contains(el)) {
-      scanSubtree(el);
+
+  const startTime = performance.now();
+  const iterator = scanQueue.values();
+
+  while (scanQueue.size > 0) {
+    if (performance.now() - startTime > 8) {
+      scanScheduled = true;
+      requestAnimationFrame(flushScanQueue);
+      return;
+    }
+
+    const el = iterator.next().value;
+    scanQueue.delete(el);
+
+    if (!el || !el.isConnected || SKIP_TAGS.has(el.tagName)) continue;
+
+    const now = performance.now();
+    const prev = lastScannedMap.get(el);
+    if (prev && now - prev < 500) continue;
+    lastScannedMap.set(el, now);
+
+    classifyElement(el);
+
+    if (el.shadowRoot) {
+      syncShadowRoot(el.shadowRoot);
+      for (const sChild of el.shadowRoot.children) {
+        if (!SKIP_TAGS.has(sChild.tagName)) scanQueue.add(sChild);
+      }
+    }
+
+    for (const child of el.children) {
+      if (!SKIP_TAGS.has(child.tagName)) scanQueue.add(child);
     }
   }
-  scanQueue.clear();
 }
 
 function queueScan(el) {
@@ -375,25 +516,26 @@ function queueScan(el) {
   }
 }
 
+function handleDomMutations(mutations) {
+  for (const m of mutations) {
+    if (m.type === "childList") {
+      for (const node of m.addedNodes) {
+        if (node.nodeType === 1 && node.id !== STYLE_ID && node.id !== PROBE_STYLE_ID && node.id !== EARLY_STYLE_ID) {
+          queueScan(node);
+        }
+      }
+    } else if (m.type === "attributes" && m.target.nodeType === 1) {
+      if (m.target.id !== STYLE_ID && m.target.id !== PROBE_STYLE_ID && m.target.id !== EARLY_STYLE_ID) {
+        queueScan(m.target);
+      }
+    }
+  }
+}
+
 function startDomObserver() {
   if (domObserver || !document.body) return;
 
-  domObserver = new MutationObserver((mutations) => {
-    for (const m of mutations) {
-      if (m.type === "childList") {
-        for (const node of m.addedNodes) {
-          if (node.nodeType === 1 && node.id !== STYLE_ID && node.id !== PROBE_STYLE_ID) {
-            queueScan(node);
-          }
-        }
-      } else if (m.type === "attributes" && m.target.nodeType === 1) {
-        if (m.target.id !== STYLE_ID && m.target.id !== PROBE_STYLE_ID) {
-          queueScan(m.target);
-        }
-      }
-    }
-  });
-
+  domObserver = new MutationObserver(handleDomMutations);
   domObserver.observe(document.body, {
     childList: true,
     subtree: true,
@@ -449,6 +591,7 @@ function enableSemanticDark() {
     (document.head || document.documentElement).appendChild(style);
   }
   style.textContent = buildSemanticCSS(themeTone);
+  removeEarlyVeil();
 
   if (document.body) {
     scanSubtree(document.body);
@@ -458,6 +601,7 @@ function enableSemanticDark() {
 
 function disableSemanticDark() {
   stopDomObserver();
+  removeEarlyVeil();
   const style = document.getElementById(STYLE_ID);
   if (style) style.remove();
 
@@ -468,22 +612,53 @@ function disableSemanticDark() {
     delete el.dataset.sdBorder;
     delete el.dataset.sdKeepBg;
   }
+
+  for (const sr of activeShadowRoots) {
+    if (sr._sdObserver) {
+      sr._sdObserver.disconnect();
+      sr._sdObserved = false;
+    }
+    const srStyle = sr.getElementById(STYLE_ID);
+    if (srStyle) srStyle.remove();
+    for (const el of sr.querySelectorAll("[data-sd-bg], [data-sd-text], [data-sd-border], [data-sd-keep-bg]")) {
+      delete el.dataset.sdBg;
+      delete el.dataset.sdText;
+      delete el.dataset.sdBorder;
+      delete el.dataset.sdKeepBg;
+    }
+  }
+  activeShadowRoots.clear();
 }
 
-function setSessionFlag(disabled) {
-  try {
-    if (disabled) {
-      sessionStorage.setItem("__smart_dark_disabled", "1");
-    } else {
-      sessionStorage.removeItem("__smart_dark_disabled");
-    }
-  } catch (e) {}
+const DEFAULT_OFF_HOSTS = [
+  "facebook.com",
+  "messenger.com",
+  "docs.google.com",
+  "sheets.google.com",
+  "slides.google.com",
+  "figma.com",
+  "notion.so",
+  "canva.com",
+  "chat.openai.com",
+  "discord.com",
+  "discord.gg",
+  "github.com"
+];
+
+function isDefaultOffHost(host) {
+  return DEFAULT_OFF_HOSTS.some(
+    (domain) => host === domain || host.endsWith("." + domain)
+  );
 }
 
 function getCurrentSiteRule() {
   const host = window.location.hostname;
   if (!host) return "auto";
-  return siteRules[host] || "auto";
+  if (siteRules && Object.prototype.hasOwnProperty.call(siteRules, host)) {
+    return siteRules[host];
+  }
+  if (defaultMode === "off") return "off";
+  return isDefaultOffHost(host) ? "off" : "auto";
 }
 
 function probeAndApplyAuto() {
@@ -548,7 +723,7 @@ function evaluateAndApply() {
 
   if (!globalEnabled) {
     currentStatus = "global_off";
-    setSessionFlag(true);
+    syncSessionCache(true);
     document.documentElement.style.colorScheme = "";
     stopHtmlObserver();
     isProbing = true;
@@ -560,7 +735,7 @@ function evaluateAndApply() {
 
   if (rule === "off") {
     currentStatus = "site_off";
-    setSessionFlag(true);
+    syncSessionCache(true);
     document.documentElement.style.colorScheme = "";
     stopHtmlObserver();
     isProbing = true;
@@ -570,7 +745,7 @@ function evaluateAndApply() {
     return;
   }
 
-  setSessionFlag(false);
+  syncSessionCache(false);
   document.documentElement.style.colorScheme = "dark";
 
   if (rule === "force") {
@@ -608,11 +783,12 @@ function runLifecycle() {
 
 function syncFromStorage() {
   chrome.storage.local.get(
-    { enabled: true, siteRules: {}, themeTone: "slate" },
+    { enabled: true, siteRules: {}, themeTone: "slate", defaultMode: "auto" },
     (data) => {
       globalEnabled = data.enabled;
       siteRules = data.siteRules || {};
       themeTone = data.themeTone || "slate";
+      defaultMode = data.defaultMode || "auto";
       runLifecycle();
     }
   );
@@ -623,15 +799,20 @@ syncFromStorage();
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.themeTone) {
     themeTone = changes.themeTone.newValue || "slate";
+    syncSessionCache(!globalEnabled || getCurrentSiteRule() === "off");
+    const cssText = buildSemanticCSS(themeTone);
     const style = document.getElementById(STYLE_ID);
-    if (style) {
-      style.textContent = buildSemanticCSS(themeTone);
+    if (style) style.textContent = cssText;
+    for (const sr of activeShadowRoots) {
+      const srStyle = sr.getElementById(STYLE_ID);
+      if (srStyle) srStyle.textContent = cssText;
     }
   }
 
-  if (changes.enabled || changes.siteRules) {
+  if (changes.enabled || changes.siteRules || changes.defaultMode) {
     if (changes.enabled) globalEnabled = changes.enabled.newValue;
     if (changes.siteRules) siteRules = changes.siteRules.newValue || {};
+    if (changes.defaultMode) defaultMode = changes.defaultMode.newValue || "auto";
     probeAttempts = 0;
     evaluateAndApply();
   }

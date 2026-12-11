@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Smart Auto Dark Mode",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Automatically enables native or framework dark mode on supported sites, or applies clean semantic dark themes without image glare.",
   "icons": {
     "16": "icons/icon16.png",
@@ -29,5 +29,17 @@
       "js": ["content.js"],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-site-dark": {
+      "suggested_key": {
+        "default": "Alt+Shift+D",
+        "mac": "Alt+Shift+D"
+      },
+      "description": "Toggle dark mode for current website"
+    }
+  }
 }

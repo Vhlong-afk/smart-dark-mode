@@ -1,294 +1,240 @@
 const GITHUB_REPO_URL = "https://github.com/Vhlong-afk/smart-dark-mode";
+const DEFAULT_OFF_HOSTS = [
+  "facebook.com", "messenger.com", "docs.google.com",
+  "sheets.google.com", "slides.google.com", "figma.com", "notion.so", "canva.com"
+];
 
 const I18N = {
   en: {
     globalOn: "Enabled globally",
+    globalSelected: "Selected sites only",
     globalOff: "Disabled globally",
-    switchTitle: "Toggle extension globally",
-    langBtnTitle: "Switch to Vietnamese (Tiếng Việt)",
-    systemPage: "Browser / System page",
-    statusSystem: "Not applicable on system pages",
-    statusGlobalOff: "Disabled globally",
-    statusSiteOff: "Disabled for this site",
-    statusNativeDark: "Using site's native dark mode",
-    statusFrameworkDark: "Activated site's built-in dark theme",
-    statusForcedDark: "Forced semantic dark theme",
-    statusSmartDark: "Smart dark theme active",
-    statusReady: "Ready",
+    switchTitle: "Toggle extension",
+    langTitle: "Chuyển sang Tiếng Việt",
+    sysPage: "Browser / System page",
+    stSys: "Not applicable on system pages",
+    stGlobalOff: "Disabled globally",
+    stSiteOff: "Disabled for this site",
+    stNative: "Native dark mode active",
+    stFramework: "Site's built-in dark theme",
+    stForced: "Forced dark theme",
+    stSmart: "Smart dark theme active",
+    stReady: "Ready",
     modeAuto: "Auto",
-    modeForce: "Force Dark",
-    modeOff: "Site Off",
-    toneLabel: "Dark tone",
+    modeForce: "Force",
+    modeOff: "Off",
+    scopeLabel: "Apply to",
+    scopeAuto: "All sites",
+    scopeOff: "Selected",
+    toneLabel: "Dark palette",
     toneSlate: "Slate",
+    toneWarm: "Warm",
     toneAmoled: "AMOLED",
-    reportSite: "Report broken site"
+    report: "Report site"
   },
   vi: {
     globalOn: "Đang bật toàn cục",
+    globalSelected: "Chỉ bật trang đã chọn",
     globalOff: "Đã tắt toàn cục",
     switchTitle: "Bật/Tắt toàn bộ extension",
-    langBtnTitle: "Chuyển sang tiếng Anh (English)",
-    systemPage: "Trang trình duyệt / Hệ thống",
-    statusSystem: "Không áp dụng cho trang hệ thống",
-    statusGlobalOff: "Đã tắt toàn cục",
-    statusSiteOff: "Đã tắt riêng cho trang này",
-    statusNativeDark: "Đang dùng nền tối gốc của web",
-    statusFrameworkDark: "Đã kích hoạt nền tối chuẩn của web",
-    statusForcedDark: "Đang ép nền tối trực tiếp",
-    statusSmartDark: "Đang bật chế độ tối thông minh",
-    statusReady: "Sẵn sàng hoạt động",
+    langTitle: "Switch to English",
+    sysPage: "Trang trình duyệt / Hệ thống",
+    stSys: "Không áp dụng cho trang hệ thống",
+    stGlobalOff: "Đã tắt toàn cục",
+    stSiteOff: "Đã tắt riêng cho trang này",
+    stNative: "Đang dùng nền tối gốc",
+    stFramework: "Đã bật nền tối chuẩn của web",
+    stForced: "Đang ép nền tối trực tiếp",
+    stSmart: "Đang bật tối thông minh",
+    stReady: "Sẵn sàng",
     modeAuto: "Tự động",
     modeForce: "Ép tối",
-    modeOff: "Tắt web này",
-    toneLabel: "Kiểu nền tối",
+    modeOff: "Tắt web",
+    scopeLabel: "Phạm vi",
+    scopeAuto: "Mọi trang",
+    scopeOff: "Chọn lọc",
+    toneLabel: "Bảng màu nền tối",
     toneSlate: "Tối dịu",
+    toneWarm: "Tối ấm",
     toneAmoled: "Đen tuyền",
-    reportSite: "Báo lỗi hiển thị trang này"
+    report: "Báo lỗi trang"
   }
 };
 
-const globalToggle = document.getElementById("globalToggle");
-const globalSubtext = document.getElementById("globalSubtext");
-const globalSwitchLabel = document.getElementById("globalSwitchLabel");
-const langBtn = document.getElementById("langBtn");
+const $ = (id) => document.getElementById(id);
+const DEFAULTS = { enabled: true, siteRules: {}, themeTone: "slate", uiLang: null, defaultMode: "auto" };
 
-const domainLabel = document.getElementById("domainLabel");
-const statusDot = document.getElementById("statusDot");
-const statusText = document.getElementById("statusText");
-
-const modeAutoBtn = document.getElementById("modeAutoBtn");
-const modeForceBtn = document.getElementById("modeForceBtn");
-const modeOffBtn = document.getElementById("modeOffBtn");
-const modeButtons = document.querySelectorAll(".seg-btn");
-
-const toneLabel = document.getElementById("toneLabel");
-const toneSlateText = document.getElementById("toneSlateText");
-const toneAmoledText = document.getElementById("toneAmoledText");
-const toneButtons = document.querySelectorAll(".tone-btn");
-
-const reportBtn = document.getElementById("reportBtn");
-const reportText = document.getElementById("reportText");
-
+let state = { ...DEFAULTS };
 let activeTabId = null;
 let currentHost = null;
-let lastDetectedStatus = "unknown";
-let currentLang = detectSystemLang();
+let lastStatus = "unknown";
 
-function detectSystemLang() {
-  const uiLang = (chrome.i18n && chrome.i18n.getUILanguage
-    ? chrome.i18n.getUILanguage()
-    : navigator.language || "en"
-  ).toLowerCase();
-  return uiLang.startsWith("vi") ? "vi" : "en";
+const isDefaultOff = (host) =>
+  Boolean(host) && DEFAULT_OFF_HOSTS.some((d) => host === d || host.endsWith("." + d));
+
+const getEffectiveDefaultRule = () =>
+  state.defaultMode === "off" || isDefaultOff(currentHost) ? "off" : "auto";
+
+const getCurrentRule = () =>
+  currentHost && Object.prototype.hasOwnProperty.call(state.siteRules, currentHost)
+    ? state.siteRules[currentHost]
+    : getEffectiveDefaultRule();
+
+const getLang = () => {
+  if (state.uiLang === "vi" || state.uiLang === "en") return state.uiLang;
+  const sys = (chrome.i18n?.getUILanguage?.() || navigator.language || "en").toLowerCase();
+  return sys.startsWith("vi") ? "vi" : "en";
+};
+
+const t = (key) => I18N[getLang()][key] || I18N.en[key];
+
+function updateStatusBadge(status) {
+  if (status) lastStatus = status;
+  const dot = $("statusDot");
+  const txt = $("statusText");
+  dot.className = "dot";
+
+  if (!currentHost) { txt.textContent = t("stSys"); return; }
+  if (!state.enabled) { dot.classList.add("off"); txt.textContent = t("stGlobalOff"); return; }
+
+  const rule = getCurrentRule();
+  if (rule === "off" || lastStatus === "site_off") {
+    dot.classList.add("off"); txt.textContent = t("stSiteOff"); return;
+  }
+
+  const map = {
+    native_dark: ["native", "stNative"],
+    framework_dark: ["native", "stFramework"],
+    forced_dark: ["active", "stForced"],
+    smart_dark: ["active", "stSmart"]
+  };
+  const [cls, key] = map[lastStatus] || ["active", "stReady"];
+  dot.classList.add(cls);
+  txt.textContent = t(key);
 }
 
-function t(key) {
-  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key];
-}
-
-function applyLanguageTexts() {
-  document.documentElement.lang = currentLang;
-  langBtn.textContent = currentLang.toUpperCase();
-  langBtn.title = t("langBtnTitle");
-  globalSwitchLabel.title = t("switchTitle");
-
-  modeAutoBtn.textContent = t("modeAuto");
-  modeForceBtn.textContent = t("modeForce");
-  modeOffBtn.textContent = t("modeOff");
-
-  toneLabel.textContent = t("toneLabel");
-  toneSlateText.textContent = t("toneSlate");
-  toneAmoledText.textContent = t("toneAmoled");
-  reportText.textContent = t("reportSite");
-}
-
-function updateStatusDisplay(status, enabled, rule) {
-  if (status) lastDetectedStatus = status;
-  statusDot.className = "dot";
-
-  if (!currentHost) {
-    statusText.textContent = t("statusSystem");
-    return;
-  }
-
-  if (!enabled) {
-    statusDot.classList.add("off");
-    statusText.textContent = t("statusGlobalOff");
-    return;
-  }
-
-  if (rule === "off" || status === "site_off") {
-    statusDot.classList.add("off");
-    statusText.textContent = t("statusSiteOff");
-    return;
-  }
-
-  if (status === "native_dark") {
-    statusDot.classList.add("native");
-    statusText.textContent = t("statusNativeDark");
-    return;
-  }
-
-  if (status === "framework_dark") {
-    statusDot.classList.add("native");
-    statusText.textContent = t("statusFrameworkDark");
-    return;
-  }
-
-  if (status === "forced_dark") {
-    statusDot.classList.add("active");
-    statusText.textContent = t("statusForcedDark");
-    return;
-  }
-
-  if (status === "smart_dark") {
-    statusDot.classList.add("active");
-    statusText.textContent = t("statusSmartDark");
-    return;
-  }
-
-  statusDot.classList.add("active");
-  statusText.textContent = t("statusReady");
-}
-
-function refreshTabStatus(enabled, rule) {
-  if (!activeTabId || !currentHost) {
-    updateStatusDisplay(null, enabled, rule);
-    return;
-  }
-
+function queryTabStatus() {
+  if (!activeTabId || !currentHost) return updateStatusBadge(null);
   chrome.tabs.sendMessage(activeTabId, { type: "GET_STATUS" }, (res) => {
-    if (chrome.runtime.lastError || !res) {
-      updateStatusDisplay(null, enabled, rule);
-      return;
-    }
-    updateStatusDisplay(res.status, enabled, rule);
+    updateStatusBadge(!chrome.runtime.lastError && res ? res.status : null);
   });
 }
 
-function renderUI(state) {
-  const { enabled, siteRules, themeTone, uiLang } = state;
-  currentLang = uiLang === "vi" || uiLang === "en" ? uiLang : detectSystemLang();
+function render() {
+  const lang = getLang();
+  document.documentElement.lang = lang;
+  $("langBtn").textContent = lang.toUpperCase();
+  $("langBtn").title = t("langTitle");
+  $("globalSwitchLabel").title = t("switchTitle");
 
-  applyLanguageTexts();
+  $("modeAutoBtn").textContent = t("modeAuto");
+  $("modeForceBtn").textContent = t("modeForce");
+  $("modeOffBtn").textContent = t("modeOff");
+  $("scopeLabel").textContent = t("scopeLabel");
+  $("scopeAutoBtn").textContent = t("scopeAuto");
+  $("scopeOffBtn").textContent = t("scopeOff");
+  $("toneLabel").textContent = t("toneLabel");
+  $("toneSlateText").textContent = t("toneSlate");
+  $("toneWarmText").textContent = t("toneWarm");
+  $("toneAmoledText").textContent = t("toneAmoled");
+  $("reportText").textContent = t("report");
 
-  globalToggle.checked = enabled;
-  globalSubtext.textContent = enabled ? t("globalOn") : t("globalOff");
+  $("heroHeader").classList.toggle("is-off", !state.enabled);
+  $("globalToggle").checked = state.enabled;
+  $("globalSubtext").textContent = !state.enabled
+    ? t("globalOff")
+    : state.defaultMode === "off"
+    ? t("globalSelected")
+    : t("globalOn");
 
-  toneButtons.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tone === (themeTone || "slate"));
+  document.querySelectorAll("[data-scope]").forEach((b) => {
+    b.disabled = !state.enabled;
+    b.classList.toggle("active", b.dataset.scope === state.defaultMode);
   });
 
+  document.querySelectorAll("[data-tone]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tone === state.themeTone);
+  });
+
+  const modeBtns = document.querySelectorAll("[data-mode]");
   if (!currentHost) {
-    domainLabel.textContent = t("systemPage");
-    modeButtons.forEach((btn) => (btn.disabled = true));
-    reportBtn.disabled = true;
-    updateStatusDisplay(null, enabled, "auto");
-    return;
+    $("domainLabel").textContent = t("sysPage");
+    modeBtns.forEach((b) => (b.disabled = true));
+    $("reportBtn").disabled = true;
+    return updateStatusBadge(null);
   }
 
-  domainLabel.textContent = currentHost;
-  reportBtn.disabled = false;
-  const currentRule = (siteRules && siteRules[currentHost]) || "auto";
-
-  modeButtons.forEach((btn) => {
-    btn.disabled = !enabled;
-    btn.classList.toggle("active", btn.dataset.mode === currentRule);
+  $("domainLabel").textContent = currentHost;
+  $("reportBtn").disabled = false;
+  const activeRule = getCurrentRule();
+  modeBtns.forEach((b) => {
+    b.disabled = !state.enabled;
+    b.classList.toggle("active", b.dataset.mode === activeRule);
   });
 
-  refreshTabStatus(enabled, currentRule);
+  queryTabStatus();
+}
+
+function savePatch(patch, refreshDelay = 0) {
+  state = { ...state, ...patch };
+  chrome.storage.local.set(patch, () => {
+    render();
+    if (refreshDelay > 0) setTimeout(queryTabStatus, refreshDelay);
+  });
 }
 
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   const tab = tabs[0];
   if (tab) {
     activeTabId = tab.id;
-    if (tab.url && /^https?:\/\//.test(tab.url)) {
-      currentHost = new URL(tab.url).hostname;
-    }
+    if (tab.url && /^https?:\/\//.test(tab.url)) currentHost = new URL(tab.url).hostname;
   }
-
-  chrome.storage.local.get(
-    { enabled: true, siteRules: {}, themeTone: "slate", uiLang: null },
-    (data) => renderUI(data)
-  );
+  chrome.storage.local.get(DEFAULTS, (data) => {
+    state = { ...DEFAULTS, ...data };
+    render();
+  });
 });
 
-langBtn.addEventListener("click", () => {
-  const nextLang = currentLang === "en" ? "vi" : "en";
-  chrome.storage.local.get(
-    { enabled: true, siteRules: {}, themeTone: "slate", uiLang: null },
-    (data) => {
-      chrome.storage.local.set({ uiLang: nextLang }, () => {
-        renderUI({ ...data, uiLang: nextLang });
-      });
-    }
-  );
+chrome.storage.onChanged.addListener((changes) => {
+  for (const k of Object.keys(changes)) {
+    if (k in state) state[k] = changes[k].newValue;
+  }
+  render();
+  setTimeout(queryTabStatus, 140);
 });
 
-globalToggle.addEventListener("change", () => {
-  const nextEnabled = globalToggle.checked;
-  chrome.storage.local.get(
-    { enabled: true, siteRules: {}, themeTone: "slate", uiLang: null },
-    (data) => {
-      chrome.storage.local.set({ enabled: nextEnabled }, () => {
-        renderUI({ ...data, enabled: nextEnabled });
-        setTimeout(() => refreshTabStatus(nextEnabled, (data.siteRules || {})[currentHost] || "auto"), 140);
-      });
-    }
-  );
+$("langBtn").addEventListener("click", () => {
+  savePatch({ uiLang: getLang() === "en" ? "vi" : "en" });
 });
 
-modeButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
+$("globalToggle").addEventListener("change", (e) => {
+  savePatch({ enabled: e.target.checked }, 140);
+});
+
+document.querySelectorAll("[data-scope]").forEach((b) => {
+  b.addEventListener("click", () => savePatch({ defaultMode: b.dataset.scope }, 140));
+});
+
+document.querySelectorAll("[data-tone]").forEach((b) => {
+  b.addEventListener("click", () => savePatch({ themeTone: b.dataset.tone }));
+});
+
+document.querySelectorAll("[data-mode]").forEach((b) => {
+  b.addEventListener("click", () => {
     if (!currentHost) return;
-    const chosenMode = btn.dataset.mode;
-
-    chrome.storage.local.get(
-      { enabled: true, siteRules: {}, themeTone: "slate", uiLang: null },
-      (data) => {
-        const updatedRules = { ...(data.siteRules || {}) };
-        if (chosenMode === "auto") {
-          delete updatedRules[currentHost];
-        } else {
-          updatedRules[currentHost] = chosenMode;
-        }
-
-        chrome.storage.local.set({ siteRules: updatedRules }, () => {
-          renderUI({ ...data, siteRules: updatedRules });
-          setTimeout(() => refreshTabStatus(data.enabled, chosenMode), 140);
-        });
-      }
-    );
+    const chosen = b.dataset.mode;
+    const rules = { ...state.siteRules };
+    if (chosen === getEffectiveDefaultRule()) delete rules[currentHost];
+    else rules[currentHost] = chosen;
+    savePatch({ siteRules: rules }, 140);
   });
 });
 
-toneButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const chosenTone = btn.dataset.tone;
-    chrome.storage.local.get(
-      { enabled: true, siteRules: {}, themeTone: "slate", uiLang: null },
-      (data) => {
-        chrome.storage.local.set({ themeTone: chosenTone }, () => {
-          renderUI({ ...data, themeTone: chosenTone });
-        });
-      }
-    );
-  });
-});
-
-reportBtn.addEventListener("click", () => {
+$("reportBtn").addEventListener("click", () => {
   if (!currentHost) return;
-
-  const issueTitle = `[Site Report] ${currentHost}`;
-  const issueBody = [
-    `**Website:** \`${currentHost}\``,
-    `**Detected Mode:** \`${lastDetectedStatus}\``,
-    "",
-    "**Describe the visual issue (e.g. invisible text, bright background, broken layout):**",
-    "- "
-  ].join("\n");
-
-  const issueUrl = `${GITHUB_REPO_URL}/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
-  chrome.tabs.create({ url: issueUrl });
+  const title = `[Site Report] ${currentHost}`;
+  const body = `**Website:** \`${currentHost}\`\n**Detected Mode:** \`${lastStatus}\`\n\n**Visual issue:**\n- `;
+  chrome.tabs.create({
+    url: `${GITHUB_REPO_URL}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
+  });
 });

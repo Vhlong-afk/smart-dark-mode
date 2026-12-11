@@ -3,374 +3,260 @@
 <head>
   <meta charset="UTF-8" />
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      width: 300px;
-      margin: 0;
-      padding: 14px;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f1115;
-      color: #f8fafc;
+      width: 320px;
+      padding: 12px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #0b0d11;
+      color: #f1f5f9;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
       user-select: none;
     }
 
-    /* Header */
+    /* Hero Header */
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.14), transparent 60%), #13161d;
+      border: 1px solid #222733;
+      transition: background 0.25s ease;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
+    .header.is-off {
+      background: #13161d;
     }
-    .logo-box {
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #1e293b, #0f172a);
-      border: 1px solid #334155;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #facc15;
-      flex-shrink: 0;
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(145deg, #1e2433, #0f1219);
+      border: 1px solid #2e3648;
+      display: flex; align-items: center; justify-content: center;
+      color: #facc15; flex-shrink: 0;
     }
-    .title-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-      min-width: 0;
-    }
-    .title {
-      font-size: 13.5px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-    .subtitle {
-      font-size: 11px;
-      color: #94a3b8;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .header.is-off .logo { color: #64748b; }
+    .title { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; }
+    .subtitle { font-size: 11px; color: #94a3b8; margin-top: 1px; }
 
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    /* Language Pill Button */
+    .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .lang-btn {
-      background: #161920;
-      border: 1px solid #2e3444;
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      padding: 4px 7px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      background: #1a1e28; border: 1px solid #2c3344; color: #cbd5e1;
+      font-size: 10.5px; font-weight: 700; padding: 4px 7px;
+      border-radius: 7px; cursor: pointer;
     }
-    .lang-btn:hover {
-      background: #242936;
-      border-color: #475569;
-      color: #f8fafc;
-    }
+    .lang-btn:hover { background: #252b38; color: #fff; }
 
-    /* Switch */
-    .switch {
-      position: relative;
-      width: 44px;
-      height: 24px;
-      display: inline-block;
+    /* Power Switch */
+    .switch { position: relative; width: 42px; height: 23px; display: inline-block; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; cursor: pointer;
+      background: #262a35; border: 1px solid #373d4d;
+      border-radius: 999px; transition: 0.2s;
     }
-    .switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
+    .slider::before {
+      content: ""; position: absolute; width: 17px; height: 17px;
+      left: 2px; bottom: 2px; background: #cbd5e1;
+      border-radius: 50%; transition: 0.2s;
     }
-    .slider-toggle {
-      position: absolute;
-      cursor: pointer;
-      inset: 0;
-      background-color: #27272a;
-      border: 1px solid #3f3f46;
-      transition: 0.2s;
-      border-radius: 999px;
-    }
-    .slider-toggle::before {
-      position: absolute;
-      content: "";
-      height: 18px;
-      width: 18px;
-      left: 2px;
-      bottom: 2px;
-      background-color: #e4e4e7;
-      transition: 0.2s;
-      border-radius: 50%;
-    }
-    input:checked + .slider-toggle {
-      background-color: #10b981;
-      border-color: #059669;
-    }
-    input:checked + .slider-toggle::before {
-      transform: translateX(20px);
-      background-color: #ffffff;
-    }
+    input:checked + .slider { background: #10b981; border-color: #059669; }
+    input:checked + .slider::before { transform: translateX(19px); background: #fff; }
 
-    /* Cards */
+    /* Bento Card */
     .card {
-      background: #161920;
-      border: 1px solid #242936;
-      border-radius: 12px;
-      padding: 12px;
+      background: #13161d;
+      border: 1px solid #222733;
+      border-radius: 14px;
+      padding: 11px 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
-    .site-row {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    /* Active Site Box */
+    .site-head { display: flex; flex-direction: column; gap: 5px; }
+    .domain {
+      font-size: 13px; font-weight: 600; color: #f8fafc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .domain-name {
-      font-size: 13px;
-      font-weight: 600;
-      color: #f1f5f9;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      align-self: flex-start;
+      padding: 3px 8px; border-radius: 999px;
+      background: #1a1f2b; border: 1px solid #283042;
+      font-size: 11px; color: #94a3b8;
     }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      color: #94a3b8;
-    }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #64748b;
-      flex-shrink: 0;
-    }
-    .dot.active {
-      background: #10b981;
-      box-shadow: 0 0 6px rgba(16, 185, 129, 0.65);
-    }
-    .dot.native {
-      background: #38bdf8;
-      box-shadow: 0 0 6px rgba(56, 189, 248, 0.65);
-    }
-    .dot.off {
-      background: #ef4444;
-    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #64748b; }
+    .dot.active { background: #10b981; box-shadow: 0 0 6px #10b981; }
+    .dot.native { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+    .dot.off { background: #ef4444; }
 
-    /* Segmented Controls */
-    .segmented {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      background: #0f1115;
-      padding: 3px;
-      border-radius: 8px;
-      border: 1px solid #242936;
-      gap: 2px;
+    /* 3-Tab Segmented Control */
+    .seg {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: #0b0d11; padding: 3px; border-radius: 10px;
+      border: 1px solid #1f2430; gap: 3px;
     }
     .seg-btn {
-      background: transparent;
-      border: none;
-      color: #94a3b8;
-      font-size: 11.5px;
-      font-weight: 500;
-      padding: 6px 4px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      background: transparent; border: none; color: #94a3b8;
+      font-size: 11.5px; font-weight: 500; padding: 6px 4px;
+      border-radius: 7px; cursor: pointer; transition: 0.15s;
     }
-    .seg-btn:hover:not(:disabled) {
-      color: #f8fafc;
-    }
-    .seg-btn.active {
-      background: #242936;
-      color: #f8fafc;
-      font-weight: 600;
-    }
-    .seg-btn.active[data-mode="off"] {
-      background: #451a1a;
-      color: #fca5a5;
-    }
-    .seg-btn.active[data-mode="force"] {
-      background: #1e293b;
-      color: #facc15;
-    }
-    .seg-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
+    .seg-btn:hover:not(:disabled) { color: #f8fafc; }
+    .seg-btn.active { background: #212736; color: #f8fafc; font-weight: 600; }
+    .seg-btn.active[data-mode="force"] { background: #292418; color: #facc15; }
+    .seg-btn.active[data-mode="off"] { background: #2d181c; color: #fca5a5; }
+    .seg-btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
-    /* Tone Preset Row */
-    .tone-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    /* Scope Row */
+    .row-between {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .tone-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: #cbd5e1;
+    .sec-label { font-size: 11.5px; font-weight: 600; color: #94a3b8; }
+    .pill-group {
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      background: #0b0d11; padding: 3px; border-radius: 9px;
+      border: 1px solid #1f2430; gap: 2px;
     }
-    .tone-group {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      background: #0f1115;
-      padding: 3px;
-      border-radius: 8px;
-      border: 1px solid #242936;
-      gap: 2px;
+    .pill-btn {
+      background: transparent; border: none; color: #94a3b8;
+      font-size: 11px; font-weight: 500; padding: 4px 10px;
+      border-radius: 6px; cursor: pointer; transition: 0.15s;
     }
-    .tone-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: transparent;
-      border: none;
-      color: #94a3b8;
-      font-size: 11.5px;
-      font-weight: 500;
-      padding: 5px 9px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .tone-btn:hover {
-      color: #f8fafc;
-    }
-    .tone-btn.active {
-      background: #242936;
-      color: #f8fafc;
-      font-weight: 600;
-    }
-    .swatch {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      border: 1px solid #475569;
-    }
-    .swatch.slate {
-      background: #181a20;
-    }
-    .swatch.amoled {
-      background: #000000;
-    }
+    .pill-btn.active { background: #212736; color: #f8fafc; font-weight: 600; }
+    .pill-btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
-    /* Footer Report Button */
+    .divider { height: 1px; background: #1e232e; }
+
+    /* Visual Theme Preview Cards */
+    .tone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 6px; }
+    .tone-card {
+      background: #0b0d11; border: 1.5px solid #222733; border-radius: 10px;
+      padding: 6px; cursor: pointer; display: flex; flex-direction: column;
+      align-items: center; gap: 5px; transition: 0.15s;
+    }
+    .tone-card:hover { border-color: #3b4459; }
+    .tone-card.active { border-color: #10b981; background: #141c24; }
+    .preview-box {
+      width: 100%; height: 28px; border-radius: 6px; padding: 4px 6px;
+      display: flex; align-items: center; justify-content: space-between;
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px; font-weight: 700;
+    }
+    .preview-box .bar { width: 14px; height: 4px; border-radius: 99px; }
+    .prev-slate { background: #121316; color: #e4e6eb; }
+    .prev-slate .bar { background: #60a5fa; }
+    .prev-warm { background: #161310; color: #ede6dc; }
+    .prev-warm .bar { background: #e5a95c; }
+    .prev-amoled { background: #000000; color: #f8fafc; }
+    .prev-amoled .bar { background: #38bdf8; }
+    .tone-name { font-size: 11px; font-weight: 600; color: #cbd5e1; }
+    .tone-card.active .tone-name { color: #fff; }
+
+    /* Footer */
+    .footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2px;
+    }
+    .kbd-hint {
+      font-size: 10.5px; color: #64748b;
+      display: flex; align-items: center; gap: 4px;
+    }
+    kbd {
+      background: #161a23; border: 1px solid #282f3e; border-radius: 5px;
+      padding: 1px 5px; font-family: inherit; font-size: 10px; color: #94a3b8;
+    }
     .report-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      width: 100%;
-      padding: 7px 10px;
-      background: transparent;
-      border: 1px dashed #282e3d;
-      border-radius: 9px;
-      color: #94a3b8;
-      font-size: 11.5px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      display: inline-flex; align-items: center; gap: 5px;
+      background: transparent; border: none; color: #94a3b8;
+      font-size: 11px; font-weight: 500; padding: 4px 6px;
+      border-radius: 6px; cursor: pointer;
     }
-    .report-btn:hover:not(:disabled) {
-      background: #161920;
-      border-color: #3f485e;
-      color: #e2e8f0;
-    }
-    .report-btn:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
+    .report-btn:hover:not(:disabled) { background: #161a23; color: #e2e8f0; }
+    .report-btn:disabled { opacity: 0.35; cursor: not-allowed; }
   </style>
 </head>
 <body>
-  <!-- Header -->
-  <div class="header">
+  <div class="header" id="heroHeader">
     <div class="brand">
-      <div class="logo-box">
+      <div class="logo">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
         </svg>
       </div>
-      <div class="title-wrap">
-        <span class="title">Smart Dark Mode</span>
-        <span class="subtitle" id="globalSubtext">Enabled globally</span>
+      <div>
+        <div class="title">Smart Dark Mode</div>
+        <div class="subtitle" id="globalSubtext">Enabled globally</div>
       </div>
     </div>
-
-    <div class="header-actions">
-      <button class="lang-btn" id="langBtn" title="Switch language (EN / VI)">EN</button>
-      <label class="switch" id="globalSwitchLabel" title="Toggle extension">
+    <div class="actions">
+      <button class="lang-btn" id="langBtn">EN</button>
+      <label class="switch" id="globalSwitchLabel">
         <input type="checkbox" id="globalToggle" checked />
-        <span class="slider-toggle"></span>
+        <span class="slider"></span>
       </label>
     </div>
   </div>
 
-  <!-- Website Controls -->
   <div class="card">
-    <div class="site-row">
-      <div class="domain-name" id="domainLabel">Checking page...</div>
-      <div class="status-badge">
+    <div class="site-head">
+      <div class="domain" id="domainLabel">Checking...</div>
+      <div class="badge">
         <span class="dot" id="statusDot"></span>
-        <span id="statusText">Analyzing theme</span>
+        <span id="statusText">Analyzing</span>
       </div>
     </div>
-
-    <div class="segmented" id="modeGroup">
+    <div class="seg">
       <button class="seg-btn active" data-mode="auto" id="modeAutoBtn">Auto</button>
-      <button class="seg-btn" data-mode="force" id="modeForceBtn">Force Dark</button>
-      <button class="seg-btn" data-mode="off" id="modeOffBtn">Site Off</button>
+      <button class="seg-btn" data-mode="force" id="modeForceBtn">Force</button>
+      <button class="seg-btn" data-mode="off" id="modeOffBtn">Off</button>
     </div>
   </div>
 
-  <!-- Dark Surface Tone -->
   <div class="card">
-    <div class="tone-row">
-      <span class="tone-label" id="toneLabel">Dark tone</span>
-      <div class="tone-group">
-        <button class="tone-btn active" data-tone="slate">
-          <span class="swatch slate"></span><span id="toneSlateText">Slate</span>
+    <div class="row-between">
+      <span class="sec-label" id="scopeLabel">Apply to</span>
+      <div class="pill-group">
+        <button class="pill-btn active" data-scope="auto" id="scopeAutoBtn">All sites</button>
+        <button class="pill-btn" data-scope="off" id="scopeOffBtn">Selected</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <span class="sec-label" id="toneLabel">Dark palette</span>
+      <div class="tone-grid">
+        <button class="tone-card active" data-tone="slate">
+          <div class="preview-box prev-slate"><span>Aa</span><span class="bar"></span></div>
+          <span class="tone-name" id="toneSlateText">Slate</span>
         </button>
-        <button class="tone-btn" data-tone="amoled">
-          <span class="swatch amoled"></span><span id="toneAmoledText">AMOLED</span>
+        <button class="tone-card" data-tone="warm">
+          <div class="preview-box prev-warm"><span>Aa</span><span class="bar"></span></div>
+          <span class="tone-name" id="toneWarmText">Warm</span>
+        </button>
+        <button class="tone-card" data-tone="amoled">
+          <div class="preview-box prev-amoled"><span>Aa</span><span class="bar"></span></div>
+          <span class="tone-name" id="toneAmoledText">AMOLED</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Report Broken Site -->
-  <button class="report-btn" id="reportBtn" disabled>
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
-      <line x1="4" y1="22" x2="4" y2="15"></line>
-    </svg>
-    <span id="reportText">Report broken site</span>
-  </button>
+  <div class="footer">
+    <span class="kbd-hint"><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></span>
+    <button class="report-btn" id="reportBtn" disabled>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>
+      </svg>
+      <span id="reportText">Report site</span>
+    </button>
+  </div>
 
   <script src="popup.js"></script>
 </body>
