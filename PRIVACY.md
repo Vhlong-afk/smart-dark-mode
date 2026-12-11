@@ -11,18 +11,18 @@
 
 ## 2. Local Storage
 The Extension uses your browser's local storage (`chrome.storage.local`) solely to save your preferences on your own device:
-* Your global On/Off toggle state.
-* Your per-website mode preferences (`Auto`, `Force Dark`, or `Off` for specific hostnames).
-* Your selected dark theme tone (`Slate` or `AMOLED`).
+* Your global On/Off toggle state and default scope mode (`All sites` or `Selected sites`).
+* Your per-website mode preferences (`Auto`, `Force`, or `Off` for specific hostnames).
+* Your selected dark theme palette (`Slate`, `Warm`, or `AMOLED`) and popup language (`EN` or `VI`).
 
-This data never leaves your device and is automatically deleted if you uninstall the Extension.
+Additionally, the Extension stores a lightweight local flag (`__sd_cache`) in `sessionStorage` and `localStorage` purely to prevent white screen flashes during page reloads or new tab transitions. This data never leaves your device and contains no personal or browsing history information.
 
 ## 3. Voluntary Issue Reporting
-The Extension includes an optional "Report broken site" button in the popup. Clicking this button opens a pre-filled GitHub Issue tab in your browser. Submitting an issue is completely voluntary and governed by GitHub's Privacy Statement.
+The Extension includes an optional "Report site" button in the popup. Clicking this button opens a pre-filled GitHub Issue tab in your browser. Submitting an issue is completely voluntary and governed by GitHub's Privacy Statement.
 
 ## 4. Third-Party Services
 The Extension does not include any third-party analytics, tracking scripts, advertisements, or remote code.
 
 ## 5. Contact
 If you have any questions about this Privacy Policy, please contact:
-* **Email:** [smartdarkmode@duck.com]
+* **Email:** smartdarkmode@duck.com
